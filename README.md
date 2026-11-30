@@ -1,6 +1,6 @@
 # Cube Root
 
-**Durable execution, derived by a compiler from plain Java and TypeScript.**
+**Durable execution, derived by a compiler from plain Java, TypeScript and Python.**
 
 Money must move once, even when machines fail. Cube Root makes a workflow durable without an engine SDK: you write plain
 code (calls to services, loops, branches, try and catch) and a compiler turns it into a graph of durable steps kept in
@@ -19,7 +19,7 @@ compiler and the server are not here.
 ## The idea in one picture
 
 ```text
-   your code (plain Java or TypeScript)
+   your code (plain Java, TypeScript or Python)
           |
           v
    the compiler  ── checks it once: determinism, races, types ── refuses by name, with the line
@@ -72,7 +72,7 @@ No workflow class, no activity stubs, no retry options, no `Promise.all`, no com
 | | Declared graph | Code, durable by journal and replay | Code, durable by the compiler |
 |---|---|---|---|
 | Examples | AWS Step Functions, Google Cloud Workflows | Temporal, Restate, Azure Durable Functions, AWS Lambda durable functions | Cube Root |
-| How it is written | a graph in JSON or YAML | ordinary code calling the engine's SDK | plain Java or TypeScript |
+| How it is written | a graph in JSON or YAML | ordinary code calling the engine's SDK | plain Java, TypeScript or Python |
 | After a crash | the service continues the graph | the code runs again from the start; finished calls are skipped | work continues from the rows; nothing is replayed |
 | Determinism | few rules: the logic is in the graph | checked while running and by replay tests | checked once, when compiled |
 | Parallel calls | declared states | written by hand | derived from the data |
@@ -88,7 +88,7 @@ No workflow class, no activity stubs, no retry options, no `Promise.all`, no com
 
 ## Languages
 
-Java and TypeScript today. Python, C# and Go are in design.
+Java, TypeScript and Python today. C# and Go are coming.
 
 ## Contact
 
