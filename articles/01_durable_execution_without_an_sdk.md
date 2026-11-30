@@ -11,35 +11,37 @@ They are carefully engineered and widely used. They also ask something of the de
 the engine's SDK, side effects go into activities or steps, parallel calls are written by hand, and a set of rules about
 what the workflow code may do lives in the developer's head, because the engine replays that code after a crash.
 
-Cube Root takes a different route. The workflow is plain Java (or TypeScript), and a compiler turns it into a graph of
+Cube Root takes a different route. The workflow is plain Java, TypeScript or Python, and a compiler turns it into a graph of
 durable steps kept in PostgreSQL. Here is what that looks like for one bank transfer.
 
 ## The flow
 
 ```java
+import java.util.function.Function;
+
 public class CoreTransfer {
-    private Flow<Transfer, Transcript> riskPrompt;          // the AI agent's question
-    private Flow<Transcript, LlmResponse> riskModel;        // the model that answers
-    private Flow<LlmResponse, RiskVerdict> readVerdict;     // its answer, read as a verdict
-    private Flow<Transfer, ScreeningVerdict> sanctions;     // the bank's screening service
-    private Flow<Transfer, String> review;                  // a person, minutes or hours later
-    private Flow<Transfer, String> debit;
-    private Flow<String, String> send;
+    private Function<Transfer, Transcript> riskPrompt;      // the AI agent's question
+    private Function<Transcript, LlmResponse> riskModel;    // the model that answers
+    private Function<LlmResponse, RiskVerdict> readVerdict; // its answer, read as a verdict
+    private Function<Transfer, ScreeningVerdict> sanctions; // the bank's screening service
+    private Function<Transfer, String> review;              // a person, minutes or hours later
+    private Function<Transfer, String> debit;
+    private Function<String, String> send;
 
     public String invoke(Transfer t) {
-        Transcript question = riskPrompt.invoke(t);
-        LlmResponse answer = riskModel.invoke(question);
-        RiskVerdict risk = readVerdict.invoke(answer);
-        ScreeningVerdict screening = sanctions.invoke(t);
+        Transcript question = riskPrompt.apply(t);
+        LlmResponse answer = riskModel.apply(question);
+        RiskVerdict risk = readVerdict.apply(answer);
+        ScreeningVerdict screening = sanctions.apply(t);
         String decision = "approved";
         if (risk.level().equals("high") || screening.result().equals("hit")) {
-            decision = review.invoke(t);
+            decision = review.apply(t);
         }
         String outcome = "rejected in review";
         if (decision.equals("approved")) {
             try {
-                String posting = debit.invoke(t);
-                String sent = send.invoke(posting);
+                String posting = debit.apply(t);
+                String sent = send.apply(posting);
                 outcome = "sent " + sent;
             } catch (Exception e) {
                 outcome = "refused by the rail - the debit is reversed";
@@ -50,17 +52,18 @@ public class CoreTransfer {
 }
 ```
 
-Each field is a service the flow calls: a typed call, `Flow<what it is sent, what it answers>`. Which model answers the
-risk question (Claude, Gemini or ChatGPT) is chosen when the flow is deployed, not in the code.
+Each field is a service the flow calls, typed with Java's own `Function<what it is sent, what it answers>` and asked with
+`apply`. Which model answers the risk question (Claude, Gemini or ChatGPT) is chosen when the flow is deployed, not in the
+code.
 
 ## What the compiler sees
 
 | In the code | What happens when it runs |
 |---|---|
 | `riskPrompt`, `riskModel`, `readVerdict` | three steps, one after the other: each needs the answer before it |
-| `sanctions.invoke(t)` | a step that runs beside the agent's three: it needs only the transfer |
+| `sanctions.apply(t)` | a step that runs beside the agent's three: it needs only the transfer |
 | `if (risk ... \|\| screening ...)` | waits for both answers, then decides |
-| `review.invoke(t)` | the flow waits for a person, for minutes or for days; no thread waits with it |
+| `review.apply(t)` | the flow waits for a person, for minutes or for days; no thread waits with it |
 | `try { debit ... send ... }` | two steps, in order |
 | `catch (Exception e)` | if the rail refuses, the debit is undone first, then the catch runs |
 
@@ -85,8 +88,9 @@ query away.
 - no `Promise.all`, futures or async rules for the parallel calls
 - no compensation code for the undo
 
-The flow still compiles and runs as ordinary Java. The one type it names is `Flow`, a small interface for a call to a
-service. Leaving means keeping your code.
+The flow still compiles and runs as ordinary Java, and it imports nothing of ours: each call is `java.util.function.Function`.
+Let your language be your SDK: in Java, the JDK is your SDK. Python flows do the same with `Callable`, TypeScript flows with
+a function type. Leaving means keeping your code.
 
 ## Try it
 
